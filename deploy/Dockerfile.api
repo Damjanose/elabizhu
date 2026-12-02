@@ -1,0 +1,15 @@
+# API image for the self-hosted server (ecommerce-v1.uplisoft.com).
+FROM node:22-alpine
+RUN corepack enable && corepack prepare pnpm@10.0.0 --activate
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/types ./packages/types
+COPY db/package.json db/tsconfig.json ./db/
+COPY db/migrations ./db/migrations
+COPY db/apps/api ./db/apps/api
+RUN pnpm install --frozen-lockfile --filter @jewellery/api... --filter @jewellery/db \
+ && pnpm --filter @jewellery/api build
+WORKDIR /app/db/apps/api
+ENV NODE_ENV=production API_PORT=3001
+EXPOSE 3001
+CMD ["node", "dist/index.js"]

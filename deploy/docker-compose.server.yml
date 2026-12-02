@@ -1,0 +1,38 @@
+# Run on the server from the repo root:
+#   docker compose -f deploy/docker-compose.server.yml --env-file deploy/.env up -d --build
+name: ecommerce-v1
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ecommerce
+      POSTGRES_USER: ecommerce
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecommerce -d ecommerce"]
+      interval: 10s
+      retries: 5
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://ecommerce:${POSTGRES_PASSWORD}@db:5432/ecommerce
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in deploy/.env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set in deploy/.env}
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL_DAYS: "7"
+    ports:
+      - "127.0.0.1:3041:3001"
+    volumes:
+      - uploads:/app/db/apps/api/uploads
+volumes:
+  pgdata:
+  uploads:
